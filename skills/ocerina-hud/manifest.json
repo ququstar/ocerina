@@ -1,0 +1,53 @@
+{
+  "schema_version": "component-manifest-v0",
+  "kind": "skill",
+  "id": "aperture.hud.fallback",
+  "version": "0.1.0",
+  "display_name": "{{PRODUCT_NAME}} HUD Fallback",
+  "entry": {
+    "standalone": "SKILL.md",
+    "managed": "bin/aperture.mjs"
+  },
+  "placeholders": {
+    "PRODUCT_NAME": {
+      "description": "User-facing product name (editable, never hardcoded in kernel semantics)",
+      "default": "Ocerina"
+    },
+    "APERTURE_BIN": {
+      "description": "CLI entrypoint command",
+      "default": "aperture"
+    },
+    "SESSION_ID": {
+      "description": "Session identifier for isolated quiet markers",
+      "default": "default"
+    },
+    "WORKSPACE_DIR": {
+      "description": "Target workspace directory",
+      "default": "."
+    },
+    "PRIVATE_PATH_PATTERNS": {
+      "description": "Private directories denied from scanning",
+      "default": "*/home/.memory, .ssh, .gnupg"
+    }
+  },
+  "reads": [
+    "scope:session",
+    "scope:workspace"
+  ],
+  "writes": [],
+  "side_effect": "none",
+  "triggers": [
+    "post_compact",
+    "session_start",
+    "pre_deep_call"
+  ],
+  "degradation": {
+    "without_hooks": "document-level skill + CLI --after-compact / --deep-call",
+    "without_cli": "document-level verification checklist (liveness=dead)"
+  },
+  "aperture": {
+    "optional": true,
+    "requires_core": false,
+    "receipt": "supported"
+  }
+}

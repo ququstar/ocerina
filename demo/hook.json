@@ -1,0 +1,1 @@
+{"kind":"hook","id":"demo.on-message","version":"0.3.0","scope":"project","triggers":["user.message"],"reads":["project"],"writes":[],"side_effect":"none","handler":"proposal"}

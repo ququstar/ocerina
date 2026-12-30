@@ -1,0 +1,1 @@
+{"kind":"tool","id":"demo.echo","version":"0.3.0","scope":"project","reads":["project"],"writes":[],"side_effect":"none","handler":"echo"}

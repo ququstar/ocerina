@@ -1,0 +1,1 @@
+{"kind":"skill","id":"demo.bundle","version":"0.3.0","scope":"project","tools":["demo.echo"],"hooks":[],"lifecycle":"enabled","enabled":true}

@@ -1,0 +1,55 @@
+{
+  "name": "aperture-context-runtime",
+  "version": "0.4.0-alpha.1",
+  "type": "module",
+  "description": "Zero-dependency local-first context runtime with isolated companion vaults.",
+  "bin": {
+    "oc": "./bin/oc.mjs",
+    "aperture": "./bin/aperture.mjs",
+    "aperture-mcp": "./bin/aperture-mcp.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test"
+  },
+  "files": [
+    "bin/aperture.mjs",
+    "bin/aperture-mcp.mjs",
+    "plugins.mjs",
+    "probe-adapters.mjs",
+    "nav.mjs",
+    "watch.mjs",
+    "reality-layer.mjs",
+    "hooks/freehand-adapter.mjs",
+    "bin/oc.mjs",
+    "hooks/precompact-bridge.mjs",
+    "hooks/session-start-bridge.mjs",
+    "contracts.mjs",
+    "gate.mjs",
+    "ingest-hook.mjs",
+    "m1-5-companion.mjs",
+    "m1-isolation.mjs",
+    "m2-policy.mjs",
+    "projector.mjs",
+    "pipes/pipe-envelope.mjs",
+    "pipes/p0-session.mjs",
+    "pipes/p1-env-tool.mjs",
+    "pipes/p2-external.mjs",
+    "pipes/p3-repo.mjs",
+    "pipes/p4-peers.mjs",
+    "pipes/p5-human.mjs",
+    "skills/",
+    "docs/rfcs/",
+    "docs/freehand-adapter.md",
+    "VERSION.md",
+    "README.md",
+    "README.zh-CN.md",
+    "STATUS.md",
+    "CHANGELOG.md",
+    "examples/plugins/",
+    "examples/memory-probe-minimal.mjs",
+    "examples/decision-brains.md"
+  ]
+}

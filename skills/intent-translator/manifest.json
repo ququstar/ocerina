@@ -1,0 +1,43 @@
+{
+  "schema_version": "component-manifest-v0",
+  "kind": "skill",
+  "id": "intent-translator.fallback",
+  "version": "0.1.0",
+  "display_name": "{{PRODUCT_NAME}} Human Intent Translator",
+  "entry": {
+    "standalone": "SKILL.md"
+  },
+  "placeholders": {
+    "PRODUCT_NAME": {
+      "description": "User-facing product name supplied by the host",
+      "default": "Product"
+    },
+    "SESSION_ID": {
+      "description": "Current host session identifier",
+      "default": "session"
+    },
+    "ACTION_CLASS": {
+      "description": "Agent-declared action class",
+      "default": "disk_write"
+    }
+  },
+  "reads": [
+    "scope:session",
+    "scope:human-message",
+    "scope:declared-action"
+  ],
+  "writes": [],
+  "side_effect": "none",
+  "triggers": [
+    "agent.pre_action"
+  ],
+  "degradation": {
+    "without_host_action_declaration": "stay silent",
+    "without_session_state": "ask at most once for the current session"
+  },
+  "aperture": {
+    "optional": true,
+    "requires_core": false,
+    "receipt": "hook.proposal"
+  }
+}

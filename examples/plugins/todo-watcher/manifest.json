@@ -1,0 +1,13 @@
+{
+  "schema_version": "component-manifest-v0",
+  "id": "todo-watcher",
+  "kind": "pipe",
+  "side_effect": "none",
+  "scope": "scope:workspace",
+  "transport": {
+    "kind": "stdio-oneshot",
+    "command": "node",
+    "args": ["index.mjs"],
+    "cwd": "."
+  }
+}

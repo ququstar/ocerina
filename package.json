@@ -1,6 +1,6 @@
 {
   "name": "aperture-context-runtime",
-  "version": "0.4.0-alpha.1",
+  "version": "0.6.0",
   "type": "module",
   "description": "Zero-dependency local-first context runtime with isolated companion vaults.",
   "bin": {
@@ -12,13 +12,24 @@
     "node": ">=20"
   },
   "scripts": {
-    "test": "node --test"
+    "test": "node --test --test-concurrency=8",
+    "test:serial": "node --test --test-concurrency=1"
   },
   "files": [
     "bin/aperture.mjs",
     "bin/aperture-mcp.mjs",
+    "cli/",
     "plugins.mjs",
     "probe-adapters.mjs",
+    "generic.mjs",
+    "assembly.mjs",
+    "behavioral-gate.mjs",
+    "circuit-breaker.mjs",
+    "jitrl-scheduler.mjs",
+    "nl-intent-bridge.mjs",
+    "topology-doctor.mjs",
+    "vault-routing.mjs",
+    "vault-discovery.mjs",
     "nav.mjs",
     "watch.mjs",
     "reality-layer.mjs",
@@ -26,7 +37,10 @@
     "bin/oc.mjs",
     "hooks/precompact-bridge.mjs",
     "hooks/session-start-bridge.mjs",
+    "hooks/opelia-native-canary.mjs",
     "contracts.mjs",
+    "file-lock.mjs",
+    "decision-node.mjs",
     "gate.mjs",
     "ingest-hook.mjs",
     "m1-5-companion.mjs",
@@ -43,6 +57,11 @@
     "skills/",
     "docs/rfcs/",
     "docs/freehand-adapter.md",
+    "docs/freehand-real-wire-evidence.md",
+    "docs/vault-routing.md",
+    "docs/ocerina-v05-landing-report.md",
+    "docs/ocerina-real-multihost-arena-v2.md",
+    "docs/ocerina-v06-closure-report.md",
     "VERSION.md",
     "README.md",
     "README.zh-CN.md",

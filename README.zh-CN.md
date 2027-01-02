@@ -1,6 +1,6 @@
-# Ocerina v0.4.0-alpha.1 —— 智能体会话的《开始》页 / HUD
+# Ocerina v0.6.0 —— 智能体会话的《开始》页 / HUD
 
-> **当前发布文档**，对应 Ocerina / Aperture Context Runtime `0.4.0-alpha.1`。`0.1.0` 公开合同继续冻结。
+> **当前发布文档**，对应 Ocerina / Aperture Context Runtime `0.6.0`。`0.1.0` 公开合同继续冻结。
 >
 > **命名边界：** Ocerina 只是开源产品门面名，不进入内核语义，也不硬编码进 schema、
 > 环境变量或 CLI。运行时命令仍是 `aperture`（`bin/aperture.mjs`；短别名 `oc`，即
@@ -131,6 +131,14 @@ v0.4 在既有外挂路径上恢复只读记忆指针能力，不改动 `0.1.0` 
   决策大脑边界说明）。
 - 状态：实验性。探针输出字段在正式公开发布前仍可能校准；探针是按需证据指针，不是自动
   答案，也不会自动改写上下文。
+
+## 多底座元数据路由与硬门（增量只读，不属于 0.1.0 冻结项）
+
+- `aperture vault discover|registry|list|propose|validate|assemble`（`oc vault` 参数一致）
+  提供纯元数据只读多仓发现、注册表校验与过滤、确定性 1–3 跳路由提案、硬门裁决（`scope`、
+  `trust`、`epoch`、`revoke`、环路/跳数/拓扑校验与降级回 `home`）及仅限准入底座的有界影子装配，
+  不切换活动底座、不做万能内容索引、不接 live hook。详见
+  [`docs/vault-routing.md`](docs/vault-routing.md)。
 
 ## 人类导航（`aperture nav` 与分组帮助）
 
@@ -363,15 +371,16 @@ Skill 保持文档级兜底：直接核验真源并报告缺失能力，不假�
   四工具 MCP 壳与只读 `uninstall --plan`。尚无自动安装、会改盘的卸载器、`apply`、权限助手、
   自动更新、完整文件解析器或面板 UI。
 - **语言。** `0.1.0` 内置轻拍文案为中文；轻拍 id 与 CLI 参数稳定。
-- **当前版本。** `package.json` 与 `VERSION.md` 统一为 `0.4.0-alpha.1`。
+- **当前版本。** `package.json` 与 `VERSION.md` 统一为 `0.6.0`。
   `bin/aperture.mjs --version` 会校验两者后输出统一版本号。
 - **避免手动高频打卡（已实测反模式）。** 在未接入自动遥测源的快速迭代里，不要逼 Agent
   反复手动敲 `ingest-hook` 记流水账——我们在 MIT 开源 `AI-All-Round-Bench` 的 `circuit`
   同模型 20 分钟对照实测中（两组均 7/7 隐藏正确性通过），手动打卡版 `opened=0` 反而付出
   仪式税（裸跑 `56.5` vs 手动打卡版 `49.7`）。日常心流请保持零仪式税呼吸态，把视域用于
   压缩重醒、多文件/外部漂移核验，或配合自动观测外挂使用。
-- **Phase 2–6 与 loopback 模块仍属高级 / 实验性。** 它们有测试，但不在 3 分钟主路径内，
-  也不代表已有完整安装器或宿主桥。
+- **早期原型已清理。** 历史未打包原型（`aperture-doctor.mjs`、`aperture-loopback.mjs`、
+  `frames.mjs`、`phase6.mjs` 及早期基线草稿）已从仓库移除；现行主路径统一由
+  `oc doctor` / `topology-doctor.mjs`、`projector.mjs` + `assembly.mjs` 与 `plugins.mjs` 承接。
 
 在本地运行 `npm test` 即可复验；完整实现状态见 [`STATUS.md`](STATUS.md)。
 

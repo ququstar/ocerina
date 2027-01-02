@@ -164,5 +164,5 @@ test("nav.mjs stays standalone, zero-dependency, and within the 120-line contrac
   assert.equal(/\bshell:\s*true\b/.test(source), false);
   const version = runNode([cli, "--version"]);
   assert.equal(version.status, 0);
-  assert.equal(version.stdout.trim(), "0.4.0-alpha.1");
+  assert.equal(version.stdout.trim(), "0.6.0");
 });

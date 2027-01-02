@@ -1513,13 +1513,31 @@ export async function probeMemoryBackend(options = {}) {
     return baseResult("degraded", `degraded: ${reason}`, { reason, backend_state: fact.state });
   }
   const loader = new PluginLoader({ companionDir, audit: false });
+  const breaker = options.circuitBreaker ?? null;
   const invoked = [];
   const deadline = performance.now() + budgetMs;
-  const invokeProvider = async (provider) => {
+  const invokeProvider = async (provider, useFullBudget = false) => {
     const manifest = manifests.get(provider.id);
     if (!manifest) return { provider, result: null };
-    const remaining = Math.max(1, Math.ceil(deadline - performance.now()));
     const requestScope = manifest.scope ?? options.scope ?? "scope:session";
+    const cbKey = `probe:${provider.id}`;
+    if (breaker?.canExecute) {
+      const gate = breaker.canExecute(cbKey, nowMs);
+      if (!gate.allowed) {
+        return {
+          provider,
+          manifest,
+          requestScope,
+          circuitSkipped: true,
+          result: {
+            packets: [{ kind: "absence", status: "degraded", reason: gate.reason }],
+            proposals: [],
+            provenance: [{ source: provider.id, status: "degraded", reason: gate.reason }],
+          },
+        };
+      }
+    }
+    const remaining = useFullBudget ? budgetMs : Math.max(1, Math.ceil(deadline - performance.now()));
     const request = {
       business_dir: businessDir,
       session_id: options.sessionId ?? "probe",
@@ -1533,9 +1551,9 @@ export async function probeMemoryBackend(options = {}) {
     const result = await loader.invoke(manifest, request, {
       companionDir, audit: false, consentBoundary: true,
     });
-    return { provider, manifest, requestScope, result };
+    return { provider, manifest, requestScope, circuitSkipped: false, result };
   };
-  const processResult = ({ provider, manifest, requestScope, result }) => {
+  const processResult = ({ provider, manifest, requestScope, circuitSkipped, result }) => {
     if (!result) return;
     invoked.push(provider.id);
     for (const filtered of result.filtered ?? []) {
@@ -1544,9 +1562,12 @@ export async function probeMemoryBackend(options = {}) {
     const absences = (result.packets ?? []).filter((packet) => packet?.kind === "absence");
     const degraded = (result.provenance ?? []).filter((item) => item?.status === "degraded");
     if (absences.length || degraded.length) {
-      errors.push({ provider: provider.id, reason: absences[0]?.reason ?? degraded[0]?.reason ?? "provider degraded" });
+      const reason = absences[0]?.reason ?? degraded[0]?.reason ?? "provider degraded";
+      if (breaker?.recordFailure && !circuitSkipped) breaker.recordFailure(`probe:${provider.id}`, reason, nowMs);
+      errors.push({ provider: provider.id, reason });
       return;
     }
+    if (breaker?.recordSuccess && !circuitSkipped) breaker.recordSuccess(`probe:${provider.id}`, nowMs);
     const context = { manifest, manifestDir: manifest.__manifest_dir ?? null, businessDir,
       requestScope, gateEpoch, revoked: gateRevoked, nowMs, provider: provider.id, consentBoundary: true };
     for (const packet of result.packets ?? []) {
@@ -1564,11 +1585,13 @@ export async function probeMemoryBackend(options = {}) {
     }
   };
   try {
-    const pipeResults = await Promise.all(providers.filter((provider) => provider.kind === "pipe").map(invokeProvider));
+    const pipeResults = await Promise.all(
+      providers.filter((provider) => provider.kind === "pipe").map((provider) => invokeProvider(provider, true)),
+    );
     for (const result of pipeResults) processResult(result);
     if (!accepted.length && !errors.length && trigger !== null) {
       const advisorProviders = providers.filter((provider) => provider.kind === "advisor");
-      const advisorResults = await Promise.all(advisorProviders.map(invokeProvider));
+      const advisorResults = await Promise.all(advisorProviders.map((provider) => invokeProvider(provider, false)));
       const usable = [];
       for (const result of advisorResults) {
         const before = errors.length;

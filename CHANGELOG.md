@@ -1,5 +1,85 @@
 # Changelog
 
+## 0.6.0
+
+- **Global Topology Self-Check (`topology-doctor.mjs` / `oc doctor`)**: Added a read-only
+  13-node L0–L4 component dependency registry (`provides`, `requires`, `optional_requires`,
+  `health`, `local_deps_satisfied`, `cascade_degraded_from`, `blast_radius`, `fallback_behavior`)
+  with `--spec` / `--registry` support and script-gateable exit codes (`impaired`/`corrupt`
+  exits `1` by default; `--strict` also exits `1` on `degraded`).
+- **Deterministic Three-State Circuit Breaker (`circuit-breaker.mjs`)**: Implemented
+  `closed -> open -> half_open` exponential backoff with locked, atomic-rename companion
+  persistence (`withFileLock` + temp-rename + concurrent key merge in `circuit-breaker.json`,
+  ignored by companion `.gitignore` and `replay()` volatile filter so `git_consistent` stays
+  `true`). Wired into `vault-discovery.mjs`, `plugins.mjs`, and `nl-intent-bridge.mjs` adapters;
+  strictly availability-only and never bypasses Hard Gates.
+- **Zero-Dep Post-Hard-Gate JitRL Online Scheduler (`jitrl-scheduler.mjs`)**: Added time-decayed
+  empirical-Bayes non-parametric advantage + UCB exploration strictly downstream of deterministic
+  Hard Gates (24h half-life, byte/line-bounded companion ledger reads), wired into
+  `vault-routing.mjs` (`proposeRoute` + `behavioral-gate` risk dampening) and cross-task RFC 0004
+  advisory mode hints (`suggestDecisionModeHint`, respecting `excluded_modes` and `exhausted`).
+  Evaluated causally on 71-day 4-host real trajectories (`eval/jitrl-online-arena.mjs`):
+  Pre-Query Top-1 `30.43% -> 48.70%` (+18.27pp, `0%` violations), Query-Time Top-1
+  `96.32% -> 97.68%` (Arena `98.47`, `0.060 ms` P95).
+- **Dual-Channel Read-Only NL-to-Assembly Bridge (`nl-intent-bridge.mjs` / `--nl`)**: Added
+  bilingual synonym expansion, `time_bias` (`latest_override` / `counterevidence_audit` /
+  `balanced`) soft ordering in `assembly.mjs`, credential redaction (including external adapter
+  `sk-*`/`ghp_*`/`AIza*`/`Bearer` filtering), prompt-injection quarantine (`taint:
+  untrusted_injection`), and circuit-broken lexical fallback.
+- **All v0.5 Dual-Review Minors, Live Dogfooding & Runner Stability**: Enforced root/companion
+  disjointness on all loaded registries, per-file `realpath` containment on
+  `policy.control.jsonl`, fail-closed forged `vault rollback` validation (`exit=1`), explicit
+  `lexical_truncated` + `bytes_scanned` diagnostics, accurate 3 MiB tail `skipped_oversized`
+  counting, `oc decide` `checkpoint.created` origin enforcement, `--untracked-files=no` +
+  `1500ms` bounded git discovery (`11s -> 0.8s` on large dirty repos), NL lexical per-file
+  diversity & `import` demotion, `plugins.mjs` first-stage `budgetMs` jitter fix, and bounded
+  parallel test runner (`--test-concurrency=8`, `test:serial`, streaming subtests in
+  `start-ingest.acceptance.test.mjs`). See `docs/ocerina-v06-closure-report.md`.
+
+## 0.5.0
+
+- **RFC 0004 Decision Node & FreeHand Real Wire**: Implemented `decision-node.mjs` and
+  `cli/decision-cmd.mjs` (`oc decide|assist-check|rollback|escalate|receipts`), deterministic
+  hash-chained decision & read-only redacted corpse ledgers, O(1) tail hashing (`ledgerTailFast`),
+  fail-closed `escalated` terminal state enforcement across `selectMode`, `makeAssistRequest`,
+  `applyActions`, and `rollbackToCheckpoint0`, strict RFC 5.2 action-item field whitelist,
+  duplicate `checkpoint_id` prevention, corpse path-traversal validation, circular-reference
+  redaction guard, and real FreeHand stdin wire (`hooks/freehand-adapter.mjs`).
+- **Multi-Vault Metadata Routing & Real Multi-Repo Discovery**: Added `vault-routing.mjs`,
+  `vault-discovery.mjs`, `cli/vault-cmd.mjs` (`oc vault discover|registry|list|propose|validate|
+  assemble|rollback`), and hard-gated shadow `assembly.mjs` with strict metadata-only descriptor
+  whitelists, case-normalized content key rejection, 1-to-3 hop BFS routing, true return-direction
+  `ReturnPointer` & `return_chain` unwinding (strict key whitelist), cryptographic `RouteCommit`
+  canonical proposal binding & `proposalLookup`, mandatory `registry_hash` & commit-receipt hard
+  gates, explicit empty-scope fail-closed, single-spawn `git --no-optional-locks status
+  --porcelain=v2 --branch` + pure-Node `.git/HEAD` companion reads, persistent full tombstone sets,
+  unified `256 KiB` / `500`-line / `4 KiB` bounded ingest reads across CLI & discovery, and a
+  `2 MiB` lexical scan total-byte cap.
+- **CLI Modularization & Hardened Opt-In Multi-Vault MCP**: Split `bin/aperture.mjs` (1738 -> 72
+  lines) into `cli/{args,state,generic-cmd,vault-cmd,start-check-cmd,ops-cmd,decision-cmd}.mjs`.
+  Kept default `bin/aperture-mcp.mjs` frozen at 4 tools while adding opt-in `--vault-tools` /
+  `APERTURE_MCP_VAULT_TOOLS=1` exposing 5 strictly read-only multi-vault tools with default
+  workspace/cwd realpath containment (`--allow-external` opt-out), 2nd-order registry/spec root &
+  companion junction/symlink/dangling rejection, zero-file-head-echo JSON error sanitization, and
+  flag-injection guards.
+- **Temporal Conflict-Aware Assembly & Advisory Behavioral Gate (Arena v2)**: Promoted Colab Tesla
+  T4 fitted `ROUTE_SCORE_WEIGHTS` (`vault-routing.mjs`) and 10-weight conflict-aware
+  `ASSEMBLY_SCORE_WEIGHTS` (`assembly.mjs`) with automatic superseded-to-`tail` counterevidence
+  demotion (`45/100 -> 100/100` on `eval/longmemeval-conflict-arena.mjs`), plus read-only advisory
+  `behavioral-gate.mjs` trained on strictly causal real multi-host transitions
+  (`docs/ocerina-real-multihost-arena-v2.md`).
+- **Atomic Owner-Verified File Locks & Concurrency Hardening**: Extracted `file-lock.mjs` with
+  unique owner-token release checks, atomic rename stale-lock recovery, Windows case-insensitive
+  re-entrancy, NTFS `EEXIST/EPERM/EACCES/EBUSY` retry with fast-fail on read-only directories,
+  and serialized companion/ingest/decision/corpse ledger writes (`concurrency-race.test.mjs`).
+- **Generic Privacy Alignment & Dual-Peer Pre-Merge Verification**: Aligned `generic.mjs`
+  (`oc f`/`oc r`) and `m2-policy.mjs` sensitive filters (`home/.memory`, `.ssh`, `.gnupg`,
+  `*.env`, `.secrets`/`.credentials`, `id_ed25519/ecdsa/dsa`, `*.pfx`, symlink containment,
+  forgotten ingest raw masking), added `security-hardening.test.mjs`, and added standalone
+  evaluation harnesses (`eval/human-sim-harness.mjs`, `eval/ab-contrast-benchmark.mjs`,
+  `eval/algorithm-arena.mjs`, `eval/longmemeval-conflict-arena.mjs`) plus
+  `docs/ocerina-v05-landing-report.md`.
+
 ## 0.4.0-alpha.1
 
 - Added the read-only `aperture probe` memory pointer surface with approved-provider

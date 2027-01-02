@@ -1,8 +1,8 @@
-# Ocerina v0.4.0-alpha.1 状态清单（STATUS）
+# Ocerina v0.6.0 状态清单（STATUS）
 
-> 版本：`0.4.0-alpha.1`（alpha 版）。
+> 版本：`0.6.0`。
 > 产品名说明：**Ocerina 只是开源产品门面名**；内核、CLI、schema、环境变量仍是
-> `Aperture` / `aperture`。`0.1.0` 是冻结合同，`0.2.x` 与 `0.3.0` 是已实现基础，`0.3.1` 已补齐跨宿主默认语义、自愈、双料清点与降噪闭环；`0.4.0-alpha.1` 增加外周真实层、门牌与 FreeHand 薄适配。本文只把已验证代码写成已实现。
+> `Aperture` / `aperture`。`0.1.0` 是冻结合同，`0.2.x` 与 `0.3.0` 是已实现基础，`0.3.1` 已补齐跨宿主默认语义、自愈、双料清点与降噪闭环；`0.4.0-alpha.1` 增加外周真实层、门牌与 FreeHand 薄适配；`0.5.0` 合入 RFC 0004 决策节点、多仓元数据路由与硬门控影子装配、冲突感知装配与因果建议门、MCP 可选多仓只读面及并发/安全加固；`0.6.0` 补齐 L0–L4 全局拓扑自检、确定性三态熔断器、硬门后零依赖 JitRL 在线优势调度、双通道只读自然语言转译桥及实机吃狗粮与双审精修闭环。本文只把已验证代码写成已实现。
 
 ## v0.1.0 稳定公开合同（Frozen Public Contract）
 
@@ -97,8 +97,9 @@ Skill 使用 `component-manifest-v0`，包含独立 `SKILL.md`、明确的 `read
   结构化元数据，不读取隐藏思维链。
 - **policy / gate 基础能力**：`plan`、`approve`（`--save`）、`revoke`、默认
   read-only policy、`doctor` 只读能力探测。
-- **旧基础模块与测试**：loopback v0.3 运行时、Phase 2–6 模块、P0–P5 管线、M1/M1.5
-  隔离与伴生 reducer 均有代码；全量 `npm test` 通过（含
+- **基础模块与测试**：`contracts.mjs`、`gate.mjs`、P0–P5 管线、M1/M1.5 隔离与伴生 reducer
+  均有完整代码与回归覆盖；早期原型壳（`aperture-doctor.mjs`、`aperture-loopback.mjs`、
+  `frames.mjs`、`phase6.mjs` 及早期基线草稿）已从主干清理，全量 `npm test` 通过（含
   `v01-release.test.mjs`，`hooks/` 已纳入版本控制）。
 
 ## 实验中 / 可选高级（有实现与测试，但不在 3 分钟主路径或仍需收敛）
@@ -109,9 +110,8 @@ Skill 使用 `component-manifest-v0`，包含独立 `SKILL.md`、明确的 `read
   它不是完整 P0 管线，扫描仍会报告 `p0` 缺失与降级。
 - **轻拍与静音状态**：功能与测试通过，静音文件纳入伴生 Git 账本；`receipts.jsonl`
   仍是弱语义观察记录。
-- **P1 外部探测与 Phase 5/6**：P1 `--probe-url`、Phase 6 adapter 发现 / 探测均为显式
-  开启的高级路径；有测试，但不代表已完成安全可用的自动安装或生产级宿主适配。
-- **loopback v0.3**：旧命令路径仍可运行、有自测；不属于 Ocerina v0.1 轻量主路径。
+- **P1 外部探测与 Phase 5 协商**：P1 `--probe-url` 与 `contracts.mjs` 中的适配协商原语为显式
+  开启的高级路径；有测试，但不代表已完成自动安装或生产级全宿主一键适配。
 - **policy `plan` / `approve` / `revoke`**：已实现并有测试，属于高级门控工作流，
   未列入 3 分钟上手。
 
@@ -183,6 +183,49 @@ Skill 使用 `component-manifest-v0`，包含独立 `SKILL.md`、明确的 `read
 - **发布与测试**：`npm test` 使用 `node --test` 自动发现测试；安全 auto-plugin 默认预算
   调整为 2000 ms，并保留小预算超时降级回归覆盖。
 
+## `0.6.0` 新增实现
+
+- **全局依赖拓扑自检（`topology-doctor.mjs` / `oc doctor [--strict]`）**：声明 13 个 L0–L4
+  节点的 `provides / requires / optional_requires / health / blast_radius / fallback_behavior`，
+  支持 `--spec` 与 `--registry`，`impaired`/`corrupt` 默认返回非零退出码 `1`，`--strict` 对
+  `degraded` 亦返回 `1` 供脚本门控。
+- **确定性三态熔断器（`circuit-breaker.mjs`）**：实现 `closed -> open -> half_open` 指数退避、
+  文件锁守护的原子写盘与并发键合并（`circuit-breaker.json`，已排除出伴生 git 脏检查），
+  已接入多仓装配、外部记忆探针与 NL 适配器，严格只做可用性降级、永不绕过硬门。
+- **硬门后零依赖 JitRL 在线调度（`jitrl-scheduler.mjs`）**：基于有界伴生账本读取实现 24h
+  半衰期经验贝叶斯在线优势偏置 + UCB 探索，接入 `proposeRoute` 与 RFC 0004 跨任务模式建议
+  `suggestDecisionModeHint`；在 71 天 4 宿主 5,050 回合严格因果回放（Arena v3）中将 Pre-Query
+  Top-1 由 `30.43%` 提至 `48.70%`、Query-Time Top-1 由 `96.32%` 提至 `97.68%`（零违规）。
+- **双通道只读自然语言转译桥（`nl-intent-bridge.mjs` / `--nl`）**：支持中英跨语同义词扩展与
+  `time_bias` 时间偏置，强制脱敏凭据（含外部适配器 `sk-*` 等前缀拦截）并将提示注入标为
+  `untrusted_injection` 彻底隔离。
+- **双审全量收口与活体吃狗粮加固**：收口 v0.5 双审 6 条与 v0.6 双审 5 条非阻断项，修掉大脏仓
+  discovery 11s 慢查询（降至 0.8s）、`import` 霸榜、伴生 `git_consistent` 与并行测试 1ms 抖动，
+  并收敛 `npm test` 为 `--test-concurrency=8` + 流式子测试汇报。详见 `docs/ocerina-v06-closure-report.md`。
+
+## `0.5.0` 新增实现
+
+- **RFC 0004 决策节点与 FreeHand 真接线**：新增 `decision-node.mjs` 与 `cli/decision-cmd.mjs`
+  （`oc decide|assist-check|rollback|escalate|receipts`），实现哈希链决策账本、只读脱敏尸体库、
+  O(1) 尾哈希读取、`escalated` 终态全入口 fail-closed 拦截、RFC 5.2 动作字段白名单、
+  重复 `checkpoint_id` 拒绝与路径穿越拦截，并打通 `hooks/freehand-adapter.mjs` stdin 接线。
+- **多仓元数据路由与真实多仓发现**：新增 `vault-routing.mjs`、`vault-discovery.mjs`、
+  `cli/vault-cmd.mjs`（`oc vault discover|registry|list|propose|validate|assemble|rollback`）与
+  硬门控影子装配 `assembly.mjs`；严格只存元数据（拒绝内容键与超深嵌套）、1–3 跳确定性排序
+  （Colab Tesla T4 拟合权重 `ROUTE_SCORE_WEIGHTS` 与冲突感知 `ASSEMBLY_SCORE_WEIGHTS`，自动将
+  被覆盖旧锚点降入 `tail` 反证槽）、真实回退方向 `ReturnPointer` / `return_chain`（严格键白名单）、
+  `RouteCommit` 规范提案重校验、单次 `git --no-optional-locks status --porcelain=v2 --branch` +
+  纯 Node `.git/HEAD` 发现、持久 tombstone、CLI/发现统一有界 ingest 与 2 MiB 词法总字节上限。
+- **CLI 模块化、可选多仓 MCP 与只读行为建议门**：将 `bin/aperture.mjs` 拆分为 `cli/*` 模块；默认
+  `bin/aperture-mcp.mjs` 保持 4 工具冻结合同，通过 `--vault-tools` / `APERTURE_MCP_VAULT_TOOLS=1`
+  显式开启 5 个只读多仓 MCP 工具（默认 workspace realpath 限制、拒悬空/逃逸 symlink 与 junction、
+  报错零文件头回显与参数注入拦截）；新增只读建议模块 `behavioral-gate.mjs`（休眠未接 live hook）。
+- **原子文件锁、隐私对齐与双盲审安全矩阵**：新增 `file-lock.mjs` 统一守护伴生库、ingest 与决策/尸体
+  账本并发写入（`concurrency-race.test.mjs`）；对齐 `generic.mjs`（`oc f`/`oc r`）与
+  `m2-policy.mjs` 敏感路径拦截（含 `*.env` 与 `.secrets`/`.credentials`）；经多轮独立红队与同僚双审
+  闭环验证（`security-hardening.test.mjs`、`vault-mcp.test.mjs`、`longmemeval-conflict.test.mjs`）；
+  详见 `docs/ocerina-v05-landing-report.md` 与 `docs/ocerina-real-multihost-arena-v2.md`。
+
 ## 显式边界与已知问题
 
 - **默认 `start` 报 `degraded` 是设计内的诚实降级**：无 policy / 可选输入时
@@ -196,7 +239,7 @@ Skill 使用 `component-manifest-v0`，包含独立 `SKILL.md`、明确的 `read
   参数稳定，尚无 i18n 框架。
 - **`ingest-hook` 的 `timeoutMs`**：`timeoutMs < 1` 会标记 `timeout-degraded`；
   它不是对慢速 stdin 的实际墙钟中断器，调用方不应依赖它强制超时。
-- **版本已统一**：`package.json` 与 `VERSION.md` 为 `0.4.0-alpha.1`，`--version` 会先
+- **版本已统一**：`package.json` 与 `VERSION.md` 为 `0.6.0`，`--version` 会先
   校验两者一致再输出。
 - **P3 目录扫描语义**：`dir_scan` 同时报告 `entry_count`、`root_file_count`、
   `root_dir_count`、`has_entries`、`has_files`、`empty_dir` 与无路径细节的

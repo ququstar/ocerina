@@ -112,7 +112,7 @@ for (const file of walkFiles(root)) {
 const packageVersion = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version;
 const versionFile = fs.readFileSync(path.join(root, 'VERSION.md'), 'utf8').trim();
 const cliVersion = execFileSync(process.execPath, [cli, '--version'], { windowsHide: true, encoding: 'utf8' }).trim();
-assert.equal(packageVersion, '0.4.0-alpha.1');
+assert.equal(packageVersion, '0.6.0');
 assert.equal(versionFile, packageVersion);
 assert.equal(cliVersion, packageVersion);
 

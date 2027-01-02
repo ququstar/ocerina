@@ -43,9 +43,9 @@ const CONTROL_CHARS = /[\u0000-\u001f\u007f]/;
 const HEX64 = /^[0-9a-f]{64}$/;
 const SENSITIVE_BASENAME_PATTERNS = Object.freeze([
   /^\.env(\..+)?$/i,
-  /\.pem$/i,
-  /\.key$/i,
-  /^id_rsa(\.pub)?$/i,
+  /\.env(?:\.[^\\/]+)?$/i,
+  /\.(?:pem|key|p12|pfx)$/i,
+  /^id_(?:rsa|ed25519|ecdsa|dsa)(\.pub)?$/i,
   /secret/i,
   /token/i,
   /credential/i,
@@ -67,6 +67,7 @@ const SENSITIVE_PATH_PATTERNS = Object.freeze([
   /(?:^|[\\/])home[\\/]\.memory(?:[\\/]|$)/i,
   /(?:^|[\\/])\.ssh(?:[\\/]|$)/i,
   /(?:^|[\\/])\.gnupg(?:[\\/]|$)/i,
+  /(?:^|[\\/])\.?(?:secrets?|credentials?)(?:[\\/]|$)/i,
 ]);
 
 export function isSensitiveTarget(target) {
@@ -367,10 +368,22 @@ export function controlPath(storeDir) {
 }
 
 function readControlRecords(storeDir) {
-  const file = controlPath(storeDir);
+  const store = safeStoreDir(storeDir);
+  const file = controlPath(store);
   if (!fs.existsSync(file)) return [];
+  let realStore;
+  let realFile;
+  try {
+    realStore = fs.realpathSync(store);
+    realFile = fs.realpathSync(file);
+  } catch {
+    throw new Error("policy-denied: unresolvable control file path");
+  }
+  if (!pathInside(realStore, realFile) || isSensitiveTarget(realFile)) {
+    throw new Error("policy-denied: control file escapes companion root");
+  }
   return fs
-    .readFileSync(file, "utf8")
+    .readFileSync(realFile, "utf8")
     .split(/\r?\n/)
     .filter(Boolean)
     .map((line, index) => {

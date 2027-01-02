@@ -15,7 +15,7 @@ function parseArgs(argv) {
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (arg === "--business") opts.business = argv[++i];
-    else if (arg === "--companion") opts.companion = argv[++i];
+    else if (arg === "--companion" || arg === "--companion-root") opts.companion = argv[++i];
     else if (arg === "--session") opts.session = argv[++i];
     else if (arg === "--ref") opts.ref = argv[++i];
     else if (arg === "--command") opts.command = argv[++i];
@@ -51,6 +51,41 @@ function roots(opts) {
 
 function emit(value) {
   console.log(JSON.stringify(value, null, 2));
+}
+
+function wireRoots(payload) {
+  const business = payload.cwd ?? process.cwd();
+  const companion = process.env.APERTURE_COMPANION ??
+    (process.env.FREEHAND_HOME ? path.join(process.env.FREEHAND_HOME, "ocerina-companion") : null);
+  if (!companion) throw new Error(`${USAGE}\nwire mode requires APERTURE_COMPANION or FREEHAND_HOME`);
+  return { business, companion };
+}
+
+async function wireEvent(payload) {
+  const event = payload.event ?? "status_line";
+  const opts = { ...payload, ...wireRoots(payload) };
+  if (event === "on_session_start") return sessionStart(opts);
+  if (event === "on_session_end") {
+    const { business, companion } = roots(opts);
+    return emit(await watchStop({ companion, business }));
+  }
+  if (event === "pre_bash") {
+    const res = await preBash(opts);
+    if (!res.allowed) {
+      console.error(res.reason || "watch-lease-unavailable");
+      process.exitCode = 1;
+    }
+    return false;
+  }
+  if (event === "post_bash") return emit({ event, observed: true, command: payload.command ?? null });
+  if (event === "post_turn") return postTurn({ ...opts, ref: payload.ref });
+  if (event === "status_line") {
+    const { companion } = roots(opts);
+    const status = watchStatus({ companion });
+    console.log(`oc ${status.status}${status.liveness ? ` (${status.liveness})` : ""}`);
+    return;
+  }
+  throw new Error(`unsupported FreeHand event: ${event ?? "missing"}`);
 }
 
 async function sessionStart(opts) {
@@ -98,7 +133,7 @@ async function preBash(opts) {
     });
     emit({ operation: "freehand-pre-bash", hook: "pre_bash", allowed: false,
       reason: "watch-lease-unavailable", receipt });
-    return;
+    return { allowed: false, reason: "watch-lease-unavailable" };
   }
   try {
     const tick = await watchTick({ business, companion, ignoreBusinessPolicy: true });
@@ -114,8 +149,10 @@ async function preBash(opts) {
       reason: allowed ? "oc-hard-gate" : tick.reason ?? "watch-inactive",
       meta: { command_present: Boolean(opts.command) },
     });
+    const reason = allowed ? "oc-hard-gate" : tick.reason ?? "watch-inactive";
     emit({ operation: "freehand-pre-bash", hook: "pre_bash", allowed,
-      reason: allowed ? "oc-hard-gate" : tick.reason, receipt, tick });
+      reason, receipt, tick });
+    return { allowed, reason };
   } catch (error) {
     const receipt = appendRuntimeReceipt(companion, {
       event: "freehand_pre_bash",
@@ -129,6 +166,7 @@ async function preBash(opts) {
     });
     emit({ operation: "freehand-pre-bash", hook: "pre_bash", allowed: false,
       reason: error.message, receipt });
+    return { allowed: false, reason: error.message };
   }
 }
 
@@ -162,8 +200,20 @@ function postTurn(opts) {
 async function main() {
   const opts = parseArgs(process.argv.slice(2));
   const hook = opts.positionals.shift();
+  if (!hook && !process.stdin.isTTY) {
+    const raw = fs.readFileSync(0, "utf8").trim();
+    if (!raw) throw new Error(USAGE);
+    return wireEvent(JSON.parse(raw));
+  }
   if (hook === "session-start") return sessionStart(opts);
-  if (hook === "pre-bash") return preBash(opts);
+  if (hook === "pre-bash") {
+    const res = await preBash(opts);
+    if (!res.allowed) {
+      console.error(res.reason || "watch-lease-unavailable");
+      process.exitCode = 1;
+    }
+    return;
+  }
   if (hook === "post-turn") return postTurn(opts);
   if (hook === "stop") {
     const { companion, business } = roots(opts);

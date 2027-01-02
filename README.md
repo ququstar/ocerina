@@ -1,6 +1,6 @@
-# Ocerina v0.4.0-alpha.1 — the Start Page for an agent's context
+# Ocerina v0.6.0 — the Start Page for an agent's context
 
-> **Release documentation** for Ocerina `0.4.0-alpha.1` (Aperture Context Runtime). The `0.1.0` public contract remains frozen.
+> **Release documentation** for Ocerina `0.6.0` (Aperture Context Runtime). The `0.1.0` public contract remains frozen.
 >
 > **Naming boundary:** Ocerina is the open-source product facade name only. It is not a
 > kernel concept and is not hardcoded into runtime semantics, schemas, environment
@@ -153,6 +153,15 @@ version (`0.4.0-alpha.1`; alpha release calibration).
   plus optional three-tier decision-brain boundaries).
 - Status: experimental. Probe output fields may still be calibrated before a public release;
   the probe is an on-demand evidence pointer, not an automatic answer or context rewriter.
+
+## Multi-Vault Metadata Routing (additive, read-only, non-0.1.0)
+
+- `aperture vault discover|registry|list|propose|validate|assemble` (same flags under `oc vault`)
+  provides read-only metadata-only multi-vault discovery, deterministic 1-to-3 hop route
+  proposals, hard-gate validation (`scope`, `trust`, `epoch`, `revoke`, loop/hop/topology
+  checks, and degrade-to-home fallback), and bounded admitted-vault shadow assembly without
+  switching the active vault or indexing vault contents. See
+  [`docs/vault-routing.md`](docs/vault-routing.md).
 
 ## Human navigation (`aperture nav`, grouped help)
 
@@ -414,7 +423,7 @@ sources directly and report the missing capability instead of pretending the HUD
   helper, auto-update, full file parser, or panel UI.
 - **Language.** Built-in nudge strings are Chinese in `0.1.0`; nudge ids and CLI
   flags are stable.
-- **Release version.** `package.json` and `VERSION.md` are both `0.4.0-alpha.1`.
+- **Release version.** `package.json` and `VERSION.md` are both `0.6.0`.
   `bin/aperture.mjs --version` checks both files and prints the shared value.
 - **Avoid manual ritual overhead (verified anti-pattern).** Do not force an agent to run
   repeated manual `ingest-hook` logging during fast iterations without an automated
@@ -423,8 +432,10 @@ sources directly and report the missing capability instead of pretending the HUD
   imposed ceremony tax (Bare `56.5` vs manual-logging HUD `49.7`). Keep breath flow
   zero-ceremony and invoke on-demand for compaction rehydration, external drift, or
   automated observation pipes.
-- **Phase 2–6 and loopback modules remain advanced/experimental.** They have tests, but
-  are outside the quickstart path and do not imply a finished installer or host bridge.
+- **Legacy prototypes pruned.** Early unshipped prototypes (`aperture-doctor.mjs`,
+  `aperture-loopback.mjs`, `frames.mjs`, `phase6.mjs`, and pre-v0.1 baseline drafts) have
+  been removed from the repository; production paths use `oc doctor` / `topology-doctor.mjs`,
+  `projector.mjs` + `assembly.mjs`, and `plugins.mjs`.
 
 Run `npm test` to verify locally; detailed status is tracked in [`STATUS.md`](STATUS.md).
 

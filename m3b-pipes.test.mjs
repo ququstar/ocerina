@@ -183,7 +183,7 @@ write(
 );
 write(path.join(p4shared, 'frozen.json'), JSON.stringify([
   { id: 'freeze-contract-v1', path: 'contracts.mjs' },
-  { id: 'freeze-envelope-v1', path: 'frames.mjs' },
+  { id: 'freeze-envelope-v1', path: 'assembly.mjs' },
 ]));
 write(path.join(p4shared, '.env'), 'SHARED_SECRET=nope\n');
 const p4Run = runPipe('p4-peers.mjs', ['--shared-dir', p4shared, '--self-agent', 'self-agent']);

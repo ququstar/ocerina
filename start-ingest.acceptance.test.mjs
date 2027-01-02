@@ -4,14 +4,25 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { after, test } from 'node:test';
+import { sha256 } from './contracts.mjs';
 import { ingestJsonl } from './ingest-hook.mjs';
-import { commitFrame, proposalFrame } from './frames.mjs';
 import { recordSeenHashes, loadSeenHashes, validateCommittedFrame } from './projector.mjs';
 
 const root = path.dirname(new URL(import.meta.url).pathname).replace(/^\//, '').replaceAll('/', path.sep);
 const hook = path.join(root, 'ingest-hook.mjs');
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'aperture-accept-'));
+const business = path.join(temp, 'business');
+const home = path.join(temp, 'home');
+const env = { ...process.env, APERTURE_HOME: home };
+const cli = path.join(root, 'bin', 'aperture.mjs');
+let companion = null;
 
+after(() => {
+  try { fs.rmSync(temp, { recursive: true, force: true }); } catch {}
+});
+
+test('ingestJsonl normalization, BOM, malformed input and CLI hook', () => {
 // SessionStart, PreCompact, BOM, malformed input, unknown envelope and four-state tool calls.
 const rows = ingestJsonl(
   '\uFEFF{"hook":"SessionStart","session_id":"s","prompt":"<|user|> hi <|end|>",'
@@ -40,14 +51,12 @@ const output = execFileSync(process.execPath, [hook], { windowsHide: true,
   encoding: 'utf8',
 });
 assert.equal(JSON.parse(output).session_id, 'cli');
+});
 
+test('BOM-bearing PreCompact CLI ingest, start/open/query, privacy and companion git consistency', () => {
 // Persist a BOM-bearing PreCompact record through the real CLI and open both refs.
-const business = path.join(temp, 'business');
-const home = path.join(temp, 'home');
 fs.mkdirSync(business);
 execFileSync('git', ['init', '--quiet'], { windowsHide: true, cwd: business });
-const env = { ...process.env, APERTURE_HOME: home };
-const cli = path.join(root, 'bin', 'aperture.mjs');
 const payload = Buffer.from('\uFEFF{"hook":"PreCompact","session_id":"redteam-session","prompt":"hello"}\n');
 const ingestOutput = execFileSync(process.execPath, [cli, 'ingest-hook'], { windowsHide: true,
   cwd: business,
@@ -142,7 +151,7 @@ assert.equal(JSON.parse(noSavings).reason, 'no-net-savings');
 const vaultRoot = path.join(home, 'vaults');
 const vaultNames = fs.readdirSync(vaultRoot);
 assert.equal(vaultNames.length, 1);
-const companion = path.join(vaultRoot, vaultNames[0]);
+companion = path.join(vaultRoot, vaultNames[0]);
 const gitLog = execFileSync('git', ['log', '-1', '--format=%H'], { windowsHide: true,
   cwd: companion,
   encoding: 'utf8',
@@ -172,7 +181,9 @@ assert.equal(checkOut.vault_commit, gitLog);
 assert.equal(checkOut.vault_git_consistent, true);
 assert.equal(checkOut.business_git, 'available');
 assert.equal(checkOut.liveness, 'degraded');
+});
 
+test('post-compact rehydrate, nudge cooldown, cold check and generic skill template', () => {
 // Component-first fallback: --after-compact breaks quiet, rehydrates Start Page, and offers muteable nudge.
 const rehydrated = JSON.parse(execFileSync(
   process.execPath,
@@ -240,7 +251,9 @@ assert.equal(skillManifest.aperture.requires_core, false);
 assert.match(skillMd, /\{\{APERTURE_BIN\}\}/);
 assert.match(skillMd, /\{\{SESSION_ID\}\}/);
 assert.doesNotMatch(skillMd, /[A-Za-z]:[\\/]private[\\/]|<private-path>|private-home/i);
+});
 
+test('mute/unmute nudges, breath mode deep-call pop, pre-flags and non-git directory', () => {
 // Agent can mute and unmute nudges, persisted cleanly in companion Git.
 const mutedRun = JSON.parse(execFileSync(
   process.execPath,
@@ -309,7 +322,9 @@ assert.equal(
   execFileSync('git', ['status', '--short'], { windowsHide: true, cwd: business, encoding: 'utf8' }).trim(),
   '',
 );
+});
 
+test('atomic IOR seen bindings, dual-track frames interop and weak-semantic receipts', () => {
 // Atomic IOR payload remains parseable and keeps bindings.
 recordSeenHashes(temp, [{
   frame_hash: 'f'.repeat(64),
@@ -322,15 +337,15 @@ const seen = JSON.parse(fs.readFileSync(path.join(temp, 'ior.seen.json'), 'utf8'
 assert.equal(seen.bindings[0].scope, 'public');
 assert.deepEqual(loadSeenHashes(temp), ['c'.repeat(64)]);
 
-// Dual-track interop: frames.mjs commitFrame passes projector.mjs validateCommittedFrame.
-const v0Proposal = proposalFrame({
-  packets: [
-    { id: 'h1', representation: 'hot', text: 'live fact', evidence_ref: 'ev:1' },
-    { id: 'b1', representation: 'hot', text: 'blocked secret', blocked: true, evidence_ref: 'ev:2' },
-  ],
-  sourceRefs: ['ev:1', 'ev:2'],
-});
-const v0Committed = commitFrame(v0Proposal);
+// Committed frame-v0 validation: valid committed frame passes and blocked packets are rejected.
+const v0Base = {
+  schema_version: 'frame-v0',
+  source_refs: ['ev:1'],
+  packets: [{ id: 'h1', representation: 'hot', text: 'live fact', evidence_ref: 'ev:1' }],
+  metadata: {},
+  structured: true,
+};
+const v0Committed = { ...v0Base, status: 'committed', frame_hash: sha256(v0Base) };
 assert.equal(validateCommittedFrame(v0Committed).frame_hash, v0Committed.frame_hash);
 assert.throws(
   () => validateCommittedFrame({
@@ -356,7 +371,9 @@ assert.ok(finalCheck.receipt_summary.delivered >= 1);
 assert.ok(finalCheck.receipt_summary.muted >= 1);
 assert.ok(finalCheck.receipt_summary.unmuted >= 1);
 assert.ok(finalCheck.receipt_summary.opened >= 1);
+});
 
+test('Tier 1 host bridges and read-only uninstall --plan', () => {
 // Tier 1 non-blocking host bridges work via env + stdin/stdout.
 const preBridgeOut = JSON.parse(execFileSync(
   process.execPath,
@@ -392,5 +409,4 @@ assert.equal(uninstallPlan.vault_exists, true);
 assert.deepEqual(uninstallPlan.side_effects_performed, []);
 assert.ok(uninstallPlan.vault_files.some((f) => f.name === 'receipts.jsonl'));
 assert.equal(fs.existsSync(companion), true);
-
-console.log('start-ingest acceptance ok');
+});

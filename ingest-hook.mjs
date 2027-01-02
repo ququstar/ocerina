@@ -3,6 +3,7 @@ import crypto from "node:crypto";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { canonicalJson, sha256 } from "./contracts.mjs";
+import { withFileLock } from "./file-lock.mjs";
 
 export const HOOK_SCHEMA_VERSION = "aperture-ingest-hook-v0";
 const KNOWN_ENVELOPES = new Set(["session_start", "pre_compact", "SessionStart", "PreCompact"]);
@@ -163,6 +164,16 @@ export function appendIngestLog(dir, records) {
   return file;
 }
 
+function withIngestLock(dir, fn) {
+  const lockFile = path.join(dir, "ingest-hook.lock");
+  return withFileLock(lockFile, fn, {
+    staleMs: 10000,
+    maxWaitMs: 10000,
+    pollMs: 5,
+    timeoutError: () => new Error("ingest_lock_timeout"),
+  });
+}
+
 export async function runIngestHook({
   input = process.stdin,
   output = process.stdout,
@@ -171,9 +182,14 @@ export async function runIngestHook({
 } = {}) {
   let data = Buffer.alloc(0);
   for await (const chunk of input) data = Buffer.concat([data, asBuffer(chunk)]);
-  const seqMap = companion ? nextSequenceMap(companion) : null;
-  const records = ingestJsonl(data, { timeoutMs, ...(seqMap ? { seqMap } : {}) });
-  if (companion) appendIngestLog(companion, records);
+  const records = companion
+    ? withIngestLock(companion, () => {
+        const seqMap = nextSequenceMap(companion);
+        const batch = ingestJsonl(data, { timeoutMs, seqMap });
+        appendIngestLog(companion, batch);
+        return batch;
+      })
+    : ingestJsonl(data, { timeoutMs });
   if (output) {
     for (const record of records) output.write(`${canonicalJson(record)}\n`);
   }

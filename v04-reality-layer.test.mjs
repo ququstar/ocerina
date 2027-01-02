@@ -225,3 +225,25 @@ test("FreeHand adapter requires companion, rejects overlap, validates ttl, and i
     assert.equal(stop.status, "stopped");
     fs.rmSync(ctx.base, { recursive: true, force: true });
   });
+
+test("FreeHand real stdin wire handles lifecycle events and rejects pre_bash with stderr", { concurrency: false }, () => {
+  const ctx = context("ocerina-v041-wire-");
+  const home = path.join(ctx.base, "freehand-home");
+  fs.mkdirSync(home);
+  const env = { ...process.env, FREEHAND_HOME: home };
+  const wire = (event) => spawnSync(process.execPath, [adapter], {
+    cwd: ctx.business, input: JSON.stringify({ event, session: "wire", cwd: ctx.business,
+      command: "printf test" }), encoding: "utf8", windowsHide: true, env,
+  });
+  const started = wire("on_session_start");
+  assert.equal(started.status, 0);
+  assert.equal(wire("pre_bash").status, 0);
+  assert.equal(wire("post_bash").status, 0);
+  assert.equal(wire("post_turn").status, 0);
+  assert.equal(wire("status_line").status, 0);
+  assert.equal(wire("on_session_end").status, 0);
+  const blocked = wire("pre_bash");
+  assert.notEqual(blocked.status, 0);
+  assert.match(blocked.stderr, /watch-lease-unavailable/);
+  fs.rmSync(ctx.base, { recursive: true, force: true });
+});

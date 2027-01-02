@@ -25,3 +25,11 @@ and flags).
 The adapter writes only the existing companion records. The FreeHand transcript remains a
 host-owned context surface, while `doorplates.jsonl`, `reality-ledger.jsonl`, and
 `runtime-receipts.jsonl` provide replayable evidence outside that transcript.
+
+## Real FreeHand wire
+
+FreeHand sends one JSON object on stdin for each lifecycle hook. Invoke the adapter without a positional hook and set `FREEHAND_HOME` or `APERTURE_COMPANION` to select the companion root. It accepts `on_session_start`, `on_session_end`, `pre_bash`, `post_bash`, `post_turn`, and `status_line`. A rejected `pre_bash` exits nonzero and writes the refusal reason to stderr.
+
+```powershell
+'{"event":"status_line","session":"demo","cwd":"C:\\work"}' | node hooks/freehand-adapter.mjs
+```

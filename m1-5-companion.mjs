@@ -3,6 +3,7 @@ import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { sha256, canonicalJson } from "./contracts.mjs";
+import { withFileLock } from "./file-lock.mjs";
 import {
   M1_SCHEMA_VERSION,
   IsolationStore,
@@ -205,60 +206,76 @@ function ensureCompanion(companion, business) {
   if (isPathNestedOrSame(business, companion)) {
     throw new Error("companion and business directories must be disjoint");
   }
-  fs.mkdirSync(companion, { recursive: true });
-  const f = files(companion);
-  if (!fs.existsSync(f.meta)) {
-    const meta = { schema_version: M15_SCHEMA_VERSION, business_root: path.resolve(business), created_at: now() };
-    fs.writeFileSync(f.meta, canonicalJson(meta) + "\n");
-  }
-  if (!fs.existsSync(f.frames)) fs.writeFileSync(f.frames, "");
-  if (!fs.existsSync(f.log)) fs.writeFileSync(f.log, "");
-  if (!fs.existsSync(f.ingest)) fs.writeFileSync(f.ingest, "");
-  if (!fs.existsSync(f.projections)) fs.writeFileSync(f.projections, "");
-  if (!fs.existsSync(f.state)) {
-    const empty = { schema_version: M15_SCHEMA_VERSION, epoch: 0, frames: [], snapshot_hash: sha256([]) };
-    fs.writeFileSync(f.state, canonicalJson(empty) + "\n");
-  }
-  const ignored = [
-    "start.last",
-    "start.*.last",
-    "ior.seen.json",
-    "nudge.state.json",
-    "nudge.*.state.json",
-    "watch.lease.json",
-    "watch.start-journal.last",
-    "plugin-audit.jsonl",
-    "plugins/",
-    "*.lock",
-    "*.tmp",
-  ];
-  const existingIgnore = fs.existsSync(f.gitignore) ? fs.readFileSync(f.gitignore, "utf8") : "";
-  const missingIgnore = ignored.filter((entry) => !existingIgnore.split(/\r?\n/).includes(entry));
-  if (missingIgnore.length > 0) {
-    const prefix = existingIgnore && !existingIgnore.endsWith("\n") ? `${existingIgnore}\n` : existingIgnore;
-    fs.writeFileSync(f.gitignore, `${prefix}${missingIgnore.join("\n")}\n`, "utf8");
-  }
-  if (!fs.existsSync(path.join(companion, ".git"))) {
-    const r = git(["init", "--quiet"], companion);
-    if (!r.available) return false;
-  }
-  const gitOk = git(["--version"], companion).available;
-  if (gitOk && !git(["rev-parse", "--verify", "HEAD"], companion).available) {
-    commit(companion, "companion baseline");
-  }
-  return gitOk;
+  return withCompanionLock(companion, () => {
+    fs.mkdirSync(companion, { recursive: true });
+    const f = files(companion);
+    if (!fs.existsSync(f.meta)) {
+      const meta = { schema_version: M15_SCHEMA_VERSION, business_root: path.resolve(business), created_at: now() };
+      fs.writeFileSync(f.meta, canonicalJson(meta) + "\n");
+    }
+    if (!fs.existsSync(f.frames)) fs.writeFileSync(f.frames, "");
+    if (!fs.existsSync(f.log)) fs.writeFileSync(f.log, "");
+    if (!fs.existsSync(f.ingest)) fs.writeFileSync(f.ingest, "");
+    if (!fs.existsSync(f.projections)) fs.writeFileSync(f.projections, "");
+    if (!fs.existsSync(f.state)) {
+      const empty = { schema_version: M15_SCHEMA_VERSION, epoch: 0, frames: [], snapshot_hash: sha256([]) };
+      fs.writeFileSync(f.state, canonicalJson(empty) + "\n");
+    }
+    const ignored = [
+      "start.last",
+      "start.*.last",
+      "ior.seen.json",
+      "nudge.state.json",
+      "nudge.*.state.json",
+      "watch.lease.json",
+      "watch.start-journal.last",
+      "plugin-audit.jsonl",
+      "circuit-breaker.json",
+      "plugins/",
+      "*.lock",
+      "*.tmp",
+    ];
+    const existingIgnore = fs.existsSync(f.gitignore) ? fs.readFileSync(f.gitignore, "utf8") : "";
+    const missingIgnore = ignored.filter((entry) => !existingIgnore.split(/\r?\n/).includes(entry));
+    if (missingIgnore.length > 0) {
+      const prefix = existingIgnore && !existingIgnore.endsWith("\n") ? `${existingIgnore}\n` : existingIgnore;
+      fs.writeFileSync(f.gitignore, `${prefix}${missingIgnore.join("\n")}\n`, "utf8");
+    }
+    if (!fs.existsSync(path.join(companion, ".git"))) {
+      const r = git(["init", "--quiet"], companion);
+      if (!r.available) return false;
+    }
+    const gitOk = git(["--version"], companion).available;
+    if (gitOk && !git(["rev-parse", "--verify", "HEAD"], companion).available) {
+      commit(companion, "companion baseline");
+    }
+    return gitOk;
+  });
+}
+
+function withCompanionLock(companion, fn) {
+  const key = path.resolve(companion);
+  return withFileLock(path.join(key, "companion.git.lock"), fn, {
+    staleMs: 15000,
+    maxWaitMs: 15000,
+    pollMs: 10,
+    reentrantKey: key,
+    timeoutError: () => new Error("companion_lock_timeout"),
+  });
 }
 
 function commit(companion, message) {
-  runGit(["add", "--", ...ledgerFiles(companion)], companion);
-  const staged = git(["diff", "--cached", "--name-only"], companion);
-  if (staged.available && staged.output) {
-    runGit(
-      ["-c", "user.name=Aperture", "-c", "user.email=aperture@localhost", "commit", "--quiet", "-m", message],
-      companion,
-    );
-  }
-  return runGit(["rev-parse", "HEAD"], companion);
+  return withCompanionLock(companion, () => {
+    runGit(["add", "--", ...ledgerFiles(companion)], companion);
+    const staged = git(["diff", "--cached", "--name-only"], companion);
+    if (staged.available && staged.output) {
+      runGit(
+        ["-c", "user.name=Aperture", "-c", "user.email=aperture@localhost", "commit", "--quiet", "-m", message],
+        companion,
+      );
+    }
+    return runGit(["rev-parse", "HEAD"], companion);
+  });
 }
 
 export function commitCompanion({ business, companion, message = "companion update" } = {}) {
@@ -277,9 +294,11 @@ export function commitCompanion({ business, companion, message = "companion upda
     }
   }
   businessDir = safeDir(businessDir, "business");
-  const gitOk = ensureCompanion(companion, businessDir);
-  if (!gitOk) return { commit: null, capability: capability(false, []) };
-  return { commit: commit(companion, message), capability: capability(true, []) };
+  return withCompanionLock(companion, () => {
+    const gitOk = ensureCompanion(companion, businessDir);
+    if (!gitOk) return { commit: null, capability: capability(false, []) };
+    return { commit: commit(companion, message), capability: capability(true, []) };
+  });
 }
 
 function persistState(companion, state) {
@@ -358,47 +377,53 @@ export function sync(options = {}) {
         instance_id: resolveIdentity(options, raw).instance_id,
       })
     : null;
-  const gitOk = ensureCompanion(companionDir, businessDir);
-  const missing = disabled(disablePipe);
-  const content = raw.content ?? raw;
-  const scope = options.scope ?? raw.scope ?? "public";
-  parseScope(scope);
-  const identity = resolveIdentity(options, raw);
-  const visibility = raw.visibility ?? visibilityForScope(scope);
-  const epoch = Number.isInteger(raw.epoch) ? raw.epoch : 0;
-  const envelopeInput = {
-    ...identity,
-    scope,
-    epoch,
-    visibility,
-    source: raw.source ?? "companion-cli",
-    trust: raw.trust ?? "ring1_workspace",
-    content,
-  };
-  validateScope(instanceEnvelope(envelopeInput), identity);
-  const store = new IsolationStore({ directory: path.join(companionDir, ISOLATION_DIRNAME), ...identity });
-  const ev = store.appendShard(envelopeInput);
-  const snapshot = store.reduce(collectShardEvents(store.directory), { role: "reducer" });
-  const frame = {
-    schema_version: M15_SCHEMA_VERSION,
-    status: "committed",
-    frame_id: raw.frame_id ?? `frame_${ev.envelope.content_hash.slice(0, 16)}`,
-    content,
-    content_hash: ev.envelope.content_hash,
-    scope: ev.envelope.scope,
-    epoch: ev.envelope.epoch,
-    source: ev.envelope.source,
-  };
-  frame.frame_hash = sha256(frame);
-  if (scope === "public" || visibility === "public") append(files(companionDir).frames, frame);
-  const isolation = { schema_version: M1_SCHEMA_VERSION, epoch: snapshot.epoch, snapshot_hash: snapshot.snapshot_hash };
-  const state = persistState(companionDir, { ...reconstruct(companionDir), isolation });
-  const cap = capability(gitOk, missing);
-  append(files(companionDir).log, { ...state, ...receipt("sync", frame, cap, null), at: now() });
-  const c = gitOk ? commit(companionDir, "companion sync") : null;
-  const result = { ...state, isolation, ...receipt("sync", frame, cap, c) };
-  if (gate) result.policy = gate;
-  return result;
+  return withCompanionLock(companionDir, () => {
+    const gitOk = ensureCompanion(companionDir, businessDir);
+    const missing = disabled(disablePipe);
+    const content = raw.content ?? raw;
+    const scope = options.scope ?? raw.scope ?? "public";
+    parseScope(scope);
+    const identity = resolveIdentity(options, raw);
+    const visibility = raw.visibility ?? visibilityForScope(scope);
+    const epoch = Number.isInteger(raw.epoch) ? raw.epoch : 0;
+    const envelopeInput = {
+      ...identity,
+      scope,
+      epoch,
+      visibility,
+      source: raw.source ?? "companion-cli",
+      trust: raw.trust ?? "ring1_workspace",
+      content,
+    };
+    validateScope(instanceEnvelope(envelopeInput), identity);
+    const store = new IsolationStore({ directory: path.join(companionDir, ISOLATION_DIRNAME), ...identity });
+    const ev = store.appendShard(envelopeInput);
+    const snapshot = store.reduce(collectShardEvents(store.directory), { role: "reducer" });
+    const frame = {
+      schema_version: M15_SCHEMA_VERSION,
+      status: "committed",
+      frame_id: raw.frame_id ?? `frame_${ev.envelope.content_hash.slice(0, 16)}`,
+      content,
+      content_hash: ev.envelope.content_hash,
+      scope: ev.envelope.scope,
+      epoch: ev.envelope.epoch,
+      source: ev.envelope.source,
+    };
+    frame.frame_hash = sha256(frame);
+    if (scope === "public" || visibility === "public") append(files(companionDir).frames, frame);
+    const isolation = {
+      schema_version: M1_SCHEMA_VERSION,
+      epoch: snapshot.epoch,
+      snapshot_hash: snapshot.snapshot_hash,
+    };
+    const state = persistState(companionDir, { ...reconstruct(companionDir), isolation });
+    const cap = capability(gitOk, missing);
+    append(files(companionDir).log, { ...state, ...receipt("sync", frame, cap, null), at: now() });
+    const c = gitOk ? commit(companionDir, "companion sync") : null;
+    const result = { ...state, isolation, ...receipt("sync", frame, cap, c) };
+    if (gate) result.policy = gate;
+    return result;
+  });
 }
 
 export function replay({ companion }) {
@@ -413,6 +438,11 @@ export function replay({ companion }) {
   const untracked = gitAvailable
     ? git(["ls-files", "--others", "--exclude-standard"], companion)
     : { available: false, output: "" };
+  const unexpectedUntracked = untracked.available
+    ? untracked.output.split(/\r?\n/).filter((name) => (
+      name && name !== "circuit-breaker.json" && !/^circuit-breaker\.json\..*\.(?:lock|tmp|reclaim)$/.test(name)
+    ))
+    : [];
   const tracked = gitAvailable
     ? git(["ls-files", "--error-unmatch", ...ledgerFiles(companion)], companion).available
     : false;
@@ -439,7 +469,7 @@ export function replay({ companion }) {
       trackedChanges.available &&
       !trackedChanges.output &&
       untracked.available &&
-      !untracked.output &&
+      unexpectedUntracked.length === 0 &&
       tracked &&
       ingestValid &&
       projectionsValid &&
@@ -634,7 +664,7 @@ export function scan(options = {}) {
   const gate = options.policy ? policyGate(options, "scan", { dir: businessDir }) : null;
   const gitOk = ensureCompanion(companionDir, businessDir);
   const missing = disabled(disablePipe);
-  const businessStatus = git(["status", "--porcelain", "--untracked-files=no"], businessDir);
+  const businessStatus = git(["--no-optional-locks", "status", "--porcelain", "--untracked-files=no"], businessDir);
   const payload = scanPayload(businessDir, companionDir);
   const out = {
     business_clean: businessStatus.available && !businessStatus.output,
@@ -748,7 +778,7 @@ function argsToOptions(a) {
   return o;
 }
 
-if (path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url))) {
+if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url))) {
   try {
     const [cmd, ...a] = process.argv.slice(2);
     const o = argsToOptions(a);

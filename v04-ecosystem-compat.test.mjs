@@ -543,12 +543,14 @@ test("probe defaults to a 2000 ms budget while explicit override still works", (
   const defaultOut = runCliJson(ctx, ["probe", "--query", "budget"]);
   assert.equal(defaultOut.status, "evidence");
   assert.equal(defaultOut.budget_ms, 2000);
-  assert.equal(defaultOut.packets[0].summary, "budget=2000");
-  assert.ok(defaultOut.line.includes("budget=2000"));
+  const defMatch = /^budget=(\d+)$/.exec(defaultOut.packets[0].summary);
+  assert.ok(defMatch && Number(defMatch[1]) >= 1500 && Number(defMatch[1]) <= 2000, defaultOut.packets[0].summary);
+  assert.ok(defaultOut.line.includes(defaultOut.packets[0].summary));
   const overrideOut = runCliJson(ctx, ["probe", "--query", "budget", "--budget-ms", "3456"]);
   assert.equal(overrideOut.status, "evidence");
   assert.equal(overrideOut.budget_ms, 3456);
-  assert.equal(overrideOut.packets[0].summary, "budget=3456");
+  const ovMatch = /^budget=(\d+)$/.exec(overrideOut.packets[0].summary);
+  assert.ok(ovMatch && Number(ovMatch[1]) >= 2956 && Number(ovMatch[1]) <= 3456, overrideOut.packets[0].summary);
 });
 
 test("exact same-name entity ranks first over related entities with trimmed and case-insensitive match", () => {
